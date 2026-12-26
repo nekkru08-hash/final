@@ -1,2 +1,205 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import Http404
+from courses.models import StudyGroup, Enrollment
+from courses.views import is_admin
+from .models import Lesson, Assignment, Submission
+from .forms import LessonForm, AssignmentForm, SubmissionForm
 
+
+def is_teacher_of(user, group):
+    return group.teacher == user or is_admin(user)
+
+
+def is_student_of(user, group):
+    return Enrollment.objects.filter(student=user, group=group, status='studying').exists()
+
+
+@login_required
+def my_groups(request):
+    if is_admin(request.user):
+        groups = StudyGroup.objects.all()
+    elif request.user.role == 'teacher':
+        groups = request.user.teaching_groups.all()
+    else:
+        groups = StudyGroup.objects.filter(enrollments__student=request.user, enrollments__status='studying')
+
+    groups = groups.select_related('course', 'teacher')
+    return render(request, 'study/my_groups.html', {'groups': groups})
+
+
+@login_required
+def group_detail(request, pk):
+    group = get_object_or_404(StudyGroup, pk=pk)
+
+    teacher = is_teacher_of(request.user, group)
+    if not teacher and not is_student_of(request.user, group):
+        raise Http404
+
+    lessons = group.lessons.order_by('-date')
+    students = group.enrollments.filter(status='studying').select_related('student')
+
+    return render(request, 'study/group_detail.html', {
+        'group': group,
+        'lessons': lessons,
+        'students': students,
+        'is_teacher': teacher,
+    })
+
+
+@login_required
+def lesson_create(request, pk):
+    group = get_object_or_404(StudyGroup, pk=pk)
+    if not is_teacher_of(request.user, group):
+        raise Http404
+
+    if request.method == 'POST':
+        form = LessonForm(request.POST, request.FILES)
+        if form.is_valid():
+            lesson = form.save(commit=False)
+            lesson.group = group
+            lesson.save()
+            return redirect('group-detail', group.pk)
+    else:
+        form = LessonForm()
+
+    return render(request, 'form.html', {'form': form, 'title': f'Новое занятие — {group.name}'})
+
+
+@login_required
+def lesson_detail(request, pk):
+    lesson = get_object_or_404(Lesson, pk=pk)
+    group = lesson.group
+
+    teacher = is_teacher_of(request.user, group)
+    if not teacher and not is_student_of(request.user, group):
+        raise Http404
+
+    assignments = lesson.assignments.all()
+
+    return render(request, 'study/lesson_detail.html', {
+        'lesson': lesson,
+        'assignments': assignments,
+        'is_teacher': teacher,
+    })
+
+
+@login_required
+def assignment_create(request, pk):
+    lesson = get_object_or_404(Lesson, pk=pk)
+    if not is_teacher_of(request.user, lesson.group):
+        raise Http404
+
+    if request.method == 'POST':
+        form = AssignmentForm(request.POST)
+        if form.is_valid():
+            assignment = form.save(commit=False)
+            assignment.lesson = lesson
+            assignment.save()
+            return redirect('lesson-detail', lesson.pk)
+    else:
+        form = AssignmentForm()
+
+    return render(request, 'form.html', {'form': form, 'title': f'Новое задание — {lesson.title}'})
+
+
+@login_required
+def assignment_detail(request, pk):
+    assignment = get_object_or_404(Assignment, pk=pk)
+    group = assignment.lesson.group
+
+    teacher = is_teacher_of(request.user, group)
+    if not teacher and not is_student_of(request.user, group):
+        raise Http404
+
+    if teacher:
+        submissions = assignment.submissions.select_related('student').order_by('-updated_at')
+        return render(request, 'study/assignment_detail.html', {
+            'assignment': assignment,
+            'submissions': submissions,
+            'is_teacher': True,
+        })
+
+    my_submission = assignment.submissions.filter(student=request.user).first()
+    can_submit = my_submission is None or my_submission.status == 'returned'
+
+    return render(request, 'study/assignment_detail.html', {
+        'assignment': assignment,
+        'my_submission': my_submission,
+        'can_submit': can_submit,
+        'form': SubmissionForm(),
+        'is_teacher': False,
+    })
+
+
+@login_required
+def submit(request, pk):
+    assignment = get_object_or_404(Assignment, pk=pk)
+    if not is_student_of(request.user, assignment.lesson.group):
+        raise Http404
+
+    if request.method != 'POST':
+        return redirect('assignment-detail', assignment.pk)
+
+    my_submission = assignment.submissions.filter(student=request.user).first()
+
+    if my_submission and my_submission.status != 'returned':
+        return redirect('assignment-detail', assignment.pk)
+
+    form = SubmissionForm(request.POST, request.FILES, instance=my_submission)
+    if form.is_valid():
+        submission = form.save(commit=False)
+        submission.assignment = assignment
+        submission.student = request.user
+        submission.status = 'sent'
+        submission.save()
+        return redirect('assignment-detail', assignment.pk)
+
+    return render(request, 'study/assignment_detail.html', {
+        'assignment': assignment,
+        'my_submission': my_submission,
+        'can_submit': True,
+        'form': form,
+        'is_teacher': False,
+    })
+
+
+@login_required
+def check_list(request):
+    if is_admin(request.user):
+        submissions = Submission.objects.filter(status='sent')
+    elif request.user.role == 'teacher':
+        submissions = Submission.objects.filter(
+            status='sent', assignment__lesson__group__teacher=request.user
+        )
+    else:
+        raise Http404
+
+    submissions = submissions.select_related('student', 'assignment').order_by('created_at')
+    return render(request, 'study/check_list.html', {'submissions': submissions})
+
+
+@login_required
+def grade(request, pk):
+    submission = get_object_or_404(Submission, pk=pk, status='sent')
+    assignment = submission.assignment
+    if not is_teacher_of(request.user, assignment.lesson.group):
+        raise Http404
+
+    if request.method != 'POST':
+        return redirect('assignment-detail', assignment.pk)
+
+    action = request.POST.get('action')
+    score = request.POST.get('score', '')
+    submission.comment = request.POST.get('comment', '')
+
+    if action == 'return':
+        submission.status = 'returned'
+        submission.save()
+
+    if action == 'accept' and score.isdigit() and int(score) <= assignment.max_score:
+        submission.score = int(score)
+        submission.status = 'accepted'
+        submission.save()
+
+    return redirect('assignment-detail', assignment.pk)

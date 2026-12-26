@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h1>{{ lesson.title }}</h1>
+  <p>{{ lesson.date }} · группа <a href="{% url 'group-detail' lesson.group.pk %}">{{ lesson.group.name }}</a></p>
+  <p>{{ lesson.description|linebreaksbr }}</p>
+  {% if lesson.file %}<p><a href="{{ lesson.file.url }}">Скачать файл</a></p>{% endif %}
+  {% if lesson.link %}<p><a href="{{ lesson.link }}" target="_blank">Ссылка</a></p>{% endif %}
+
+  <h2>Задания</h2>
+  {% if is_teacher %}
+    <p><a href="{% url 'assignment-create' lesson.pk %}">+ Задание</a></p>
+  {% endif %}
+  {% for a in assignments %}
+    <p><a href="{% url 'assignment-detail' a.pk %}">{{ a.title }}</a> · до {{ a.deadline }} · макс. {{ a.max_score }}</p>
+  {% empty %}
+    <p>Заданий нет</p>
+  {% endfor %}
+{% endblock %}

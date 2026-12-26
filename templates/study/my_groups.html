@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h1>Мои группы</h1>
+  {% for g in groups %}
+    <p>
+      <a href="{% url 'group-detail' g.pk %}">{{ g.name }}</a>
+      · {{ g.course.title }} · {{ g.teacher.username }} · {{ g.days }} {{ g.time }}
+    </p>
+  {% empty %}
+    <p>Групп нет</p>
+  {% endfor %}
+{% endblock %}
