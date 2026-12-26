@@ -321,3 +321,31 @@ def enrollment_finish(request, pk):
         'enrollment': enrollment,
         'error': error,
     })
+
+
+def stats(request):
+    courses_count = Course.objects.count()
+    groups_count = StudyGroup.objects.count()
+    studying_count = Enrollment.objects.filter(status='studying').count()
+    finished_count = Enrollment.objects.filter(status='finished').count()
+
+    avg_final = Enrollment.objects.filter(status='finished').aggregate(avg=Avg('final_score'))['avg']
+
+    pending_count = Enrollment.objects.filter(status='pending').count()
+    cancelled_count = Enrollment.objects.filter(status='cancelled').count()
+
+    top_courses = Course.objects.annotate(total=Count('enrollments')).order_by('-total')[:5]
+
+    top_teachers = User.objects.filter(role='teacher').annotate(total=Count('teaching_groups')).order_by('-total')[:5]
+
+    return render(request, 'course/stats.html', {
+        'courses_count': courses_count,
+        'groups_count': groups_count,
+        'studying_count': studying_count,
+        'finished_count': finished_count,
+        'avg_final': avg_final,
+        'pending_count': pending_count,
+        'cancelled_count': cancelled_count,
+        'top_courses': top_courses,
+        'top_teachers': top_teachers,
+    })
