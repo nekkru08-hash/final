@@ -1,5 +1,187 @@
-from django.shortcuts import render
+from datetime import date
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import Http404
+from django.db.models import Avg, Count, Min, Max
+from accounts.models import User
+from .models import Course, StudyGroup, Enrollment
+from .forms import CourseForm, GroupForm
+
+
+def is_admin(user):
+    return user.role == 'admin' or user.is_superuser
 
 
 def home(request):
-    return render(request, 'course/home.html')
+    new_courses = Course.objects.filter(is_open=True).order_by('-created_at')[:6]
+    popular_courses = Course.objects.annotate(total=Count('enrollments')).order_by('-total')[:4]
+    return render(request, 'course/home.html', {
+        'new_courses': new_courses,
+        'popular_courses': popular_courses,
+    })
+
+
+def course_list(request):
+    courses = Course.objects.all()
+
+    q = request.GET.get('q', '')
+    price_min = request.GET.get('price_min', '')
+    price_max = request.GET.get('price_max', '')
+    max_months = request.GET.get('max_months', '')
+    only_open = request.GET.get('only_open', '')
+    sort = request.GET.get('sort', 'new')
+
+    if q:
+        courses = courses.filter(title__icontains=q)
+    if price_min:
+        courses = courses.filter(price__gte=price_min)
+    if price_max:
+        courses = courses.filter(price__lte=price_max)
+    if max_months:
+        courses = courses.filter(months__lte=max_months)
+    if only_open:
+        courses = courses.filter(is_open=True)
+
+    if sort == 'cheap':
+        courses = courses.order_by('price')
+    elif sort == 'expensive':
+        courses = courses.order_by('-price')
+    elif sort == 'views':
+        courses = courses.order_by('-views')
+    elif sort == 'popular':
+        courses = courses.annotate(total=Count('enrollments')).order_by('-total')
+    else:
+        courses = courses.order_by('-created_at')
+
+    stats = courses.aggregate(
+        count=Count('id'),
+        min_price=Min('price'),
+        max_price=Max('price'),
+        avg_price=Avg('price'),
+    )
+
+    return render(request, 'course/course_list.html', {
+        'courses': courses,
+        'stats': stats,
+        'q': q,
+        'price_min': price_min,
+        'price_max': price_max,
+        'max_months': max_months,
+        'only_open': only_open,
+        'sort': sort,
+    })
+
+
+def course_detail(request, pk):
+    course = get_object_or_404(Course, pk=pk)
+
+    course.views += 1
+    course.save()
+
+    groups = course.groups.select_related('teacher')
+
+    graduates = course.enrollments.filter(status='finished')
+    avg_score = graduates.aggregate(avg=Avg('final_score'))['avg']
+
+    return render(request, 'course/course_detail.html', {
+        'course': course,
+        'groups': groups,
+        'graduates_count': graduates.count(),
+        'avg_score': avg_score,
+    })
+
+
+@login_required
+def course_create(request):
+    if not is_admin(request.user):
+        raise Http404
+
+    if request.method == 'POST':
+        form = CourseForm(request.POST, request.FILES)
+        if form.is_valid():
+            course = form.save()
+            return redirect('course-detail', course.pk)
+    else:
+        form = CourseForm()
+
+    return render(request, 'form.html', {'form': form, 'title': 'Новый курс'})
+
+
+@login_required
+def course_update(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+    course = get_object_or_404(Course, pk=pk)
+
+    if request.method == 'POST':
+        form = CourseForm(request.POST, request.FILES, instance=course)
+        if form.is_valid():
+            form.save()
+            return redirect('course-detail', course.pk)
+    else:
+        form = CourseForm(instance=course)
+
+    return render(request, 'form.html', {'form': form, 'title': 'Изменить курс'})
+
+
+@login_required
+def course_delete(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+    course = get_object_or_404(Course, pk=pk)
+    error = ''
+
+    if request.method == 'POST':
+        if course.enrollments.filter(status='studying').exists():
+            error = 'Нельзя удалить: на курсе есть студенты'
+        else:
+            course.delete()
+            return redirect('course-list')
+
+    return render(request, 'confirm_delete.html', {'object': course, 'error': error})
+
+
+@login_required
+def course_open(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+    course = get_object_or_404(Course, pk=pk)
+
+    if request.method == 'POST':
+        course.is_open = not course.is_open
+        course.save()
+
+    return redirect('course-detail', course.pk)
+
+
+@login_required
+def group_create(request):
+    if not is_admin(request.user):
+        raise Http404
+
+    if request.method == 'POST':
+        form = GroupForm(request.POST)
+        if form.is_valid():
+            group = form.save()
+            return redirect('course-detail', group.course.pk)
+    else:
+        form = GroupForm()
+
+    return render(request, 'form.html', {'form': form, 'title': 'Новая группа'})
+
+
+@login_required
+def group_update(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+    group = get_object_or_404(StudyGroup, pk=pk)
+
+    if request.method == 'POST':
+        form = GroupForm(request.POST, instance=group)
+        if form.is_valid():
+            form.save()
+            return redirect('course-detail', group.course.pk)
+    else:
+        form = GroupForm(instance=group)
+
+    return render(request, 'form.html', {'form': form, 'title': 'Изменить группу'})

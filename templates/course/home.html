@@ -1,4 +1,20 @@
 {% extends 'base.html' %}
 {% block content %}
   <h1>AcademyOS — учебный центр</h1>
+  <form method="get" action="{% url 'course-list' %}">
+    <input name="q" placeholder="Найти курс">
+    <button>Найти</button>
+  </form>
+
+  <h2>Новые курсы</h2>
+  {% for course in new_courses %}
+    <p><a href="{% url 'course-detail' course.pk %}">{{ course.title }}</a> · {{ course.price }} сомони/мес · {{ course.months }} мес</p>
+  {% empty %}
+    <p>Курсов пока нет</p>
+  {% endfor %}
+
+  <h2>Популярные</h2>
+  {% for course in popular_courses %}
+    <p><a href="{% url 'course-detail' course.pk %}">{{ course.title }}</a> · записей: {{ course.total }}</p>
+  {% endfor %}
 {% endblock %}
