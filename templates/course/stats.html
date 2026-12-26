@@ -1,24 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
   <h1>Статистика</h1>
-
   <p>Курсов: {{ courses_count }} · Групп: {{ groups_count }}</p>
-  <p>Учатся сейчас: {{ studying_count }} · Выпускников: {{ finished_count }}</p>
-  <p>Средний итоговый балл: {{ avg_final|floatformat:1|default:"—" }}</p>
-
-  <h2>Записи по статусам</h2>
-  <p>Заявки: {{ pending_count }}</p>
-  <p>Учатся: {{ studying_count }}</p>
-  <p>Завершили: {{ finished_count }}</p>
-  <p>Отменены: {{ cancelled_count }}</p>
+  <p>Заявок: {{ pending_count }} · Учатся: {{ studying_count }}</p>
+  <p>Средняя цена курса: {{ avg_price|floatformat:0|default:"—" }} сомони</p>
 
   <h2>Топ-5 курсов</h2>
   {% for c in top_courses %}
     <p><a href="{% url 'course-detail' c.pk %}">{{ c.title }}</a> — {{ c.total }} записей</p>
-  {% endfor %}
-
-  <h2>Топ-5 преподавателей</h2>
-  {% for t in top_teachers %}
-    <p>{{ t.username }} — {{ t.total }} групп</p>
   {% endfor %}
 {% endblock %}

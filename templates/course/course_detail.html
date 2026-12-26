@@ -7,7 +7,7 @@
   <p>{{ course.description }}</p>
   <p>{{ course.price }} сомони/мес · {{ course.months }} мес · всего {{ course.full_price }} сомони</p>
   <p>Просмотров: {{ course.views }}</p>
-  <p>Выпускников: {{ graduates_count }} · Средний балл: {{ avg_score|floatformat:1|default:"—" }}</p>
+
   {% if user.is_authenticated and user.role == 'student' and course.is_open %}
     <form method="post" action="{% url 'enroll' course.pk %}">
       {% csrf_token %}
@@ -24,9 +24,6 @@
       {{ group.name }} · {{ group.teacher.username }} · {{ group.days }} {{ group.time }} · каб. {{ group.room }}
       · мест: {{ group.places_left }} из {{ group.max_students }}
       {% if group.places_left == 0 %}— МЕСТ НЕТ{% endif %}
-      {% if user.role == 'admin' or user.is_superuser %}
-        <a href="{% url 'group-update' group.pk %}">Изменить</a>
-      {% endif %}
     </p>
   {% empty %}
     <p>Групп пока нет</p>
@@ -35,11 +32,6 @@
   {% if user.role == 'admin' or user.is_superuser %}
     <hr>
     <a href="{% url 'course-update' course.pk %}">Изменить курс</a>
-    <a href="{% url 'course-delete' course.pk %}">Удалить</a>
     <a href="{% url 'group-create' %}">+ Группа</a>
-    <form method="post" action="{% url 'course-open' course.pk %}" style="display:inline">
-      {% csrf_token %}
-      <button>{% if course.is_open %}Закрыть набор{% else %}Открыть набор{% endif %}</button>
-    </form>
   {% endif %}
 {% endblock %}

@@ -1,9 +1,7 @@
-from datetime import date
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.db.models import Avg, Count, Min, Max
-from accounts.models import User
 from .models import Course, StudyGroup, Enrollment
 from .forms import CourseForm, GroupForm
 
@@ -80,14 +78,9 @@ def course_detail(request, pk):
 
     groups = course.groups.select_related('teacher')
 
-    graduates = course.enrollments.filter(status='finished')
-    avg_score = graduates.aggregate(avg=Avg('final_score'))['avg']
-
     return render(request, 'course/course_detail.html', {
         'course': course,
         'groups': groups,
-        'graduates_count': graduates.count(),
-        'avg_score': avg_score,
     })
 
 
@@ -125,36 +118,6 @@ def course_update(request, pk):
 
 
 @login_required
-def course_delete(request, pk):
-    if not is_admin(request.user):
-        raise Http404
-    course = get_object_or_404(Course, pk=pk)
-    error = ''
-
-    if request.method == 'POST':
-        if course.enrollments.filter(status='studying').exists():
-            error = 'Нельзя удалить: на курсе есть студенты'
-        else:
-            course.delete()
-            return redirect('course-list')
-
-    return render(request, 'confirm_delete.html', {'object': course, 'error': error})
-
-
-@login_required
-def course_open(request, pk):
-    if not is_admin(request.user):
-        raise Http404
-    course = get_object_or_404(Course, pk=pk)
-
-    if request.method == 'POST':
-        course.is_open = not course.is_open
-        course.save()
-
-    return redirect('course-detail', course.pk)
-
-
-@login_required
 def group_create(request):
     if not is_admin(request.user):
         raise Http404
@@ -171,87 +134,29 @@ def group_create(request):
 
 
 @login_required
-def group_update(request, pk):
-    if not is_admin(request.user):
-        raise Http404
-    group = get_object_or_404(StudyGroup, pk=pk)
-
-    if request.method == 'POST':
-        form = GroupForm(request.POST, instance=group)
-        if form.is_valid():
-            form.save()
-            return redirect('course-detail', group.course.pk)
-    else:
-        form = GroupForm(instance=group)
-
-    return render(request, 'form.html', {'form': form, 'title': 'Изменить группу'})
-
-
-@login_required
 def enroll(request, pk):
     course = get_object_or_404(Course, pk=pk)
+    already = Enrollment.objects.filter(student=request.user, course=course, status__in=['pending', 'studying']).exists()
 
-    if request.method != 'POST':
-        return redirect('course-detail', course.pk)
+    if request.method == 'POST' and request.user.role == 'student' and course.is_open and not already:
+        Enrollment.objects.create(student=request.user, course=course)
+        return redirect('my-study')
 
-    if request.user.role != 'student':
-        return redirect('course-detail', course.pk)
-
-    if not course.is_open:
-        return redirect('course-detail', course.pk)
-
-    already = Enrollment.objects.filter(
-        student=request.user, course=course, status__in=['pending', 'studying']
-    ).exists()
-    if already:
-        return redirect('course-detail', course.pk)
-
-    Enrollment.objects.create(student=request.user, course=course)
-    return redirect('my-study')
-
-
-@login_required
-def enrollment_cancel(request, pk):
-    enrollment = get_object_or_404(Enrollment, pk=pk, student=request.user, status='pending')
-
-    if request.method == 'POST':
-        enrollment.status = 'cancelled'
-        enrollment.save()
-
-    return redirect('my-study')
+    return redirect('course-detail', course.pk)
 
 
 @login_required
 def my_study(request):
-    enrollments = request.user.enrollments.select_related('course', 'group').order_by('-created_at')
-
-    submissions = request.user.submissions.select_related('assignment').order_by('-created_at')
-
-    avg_score = submissions.filter(status='accepted').aggregate(avg=Avg('score'))['avg']
-
-    return render(request, 'course/my_study.html', {
-        'enrollments': enrollments,
-        'submissions': submissions,
-        'avg_score': avg_score,
-    })
+    enrollments = request.user.enrollments.select_related('course', 'group')
+    return render(request, 'course/my_study.html', {'enrollments': enrollments})
 
 
 @login_required
 def enrollment_list(request):
     if not is_admin(request.user):
         raise Http404
-
-    status = request.GET.get('status')
-
     enrollments = Enrollment.objects.select_related('student', 'course', 'group').order_by('-created_at')
-
-    if status:
-        enrollments = enrollments.filter(status=status)
-
-    return render(request, 'course/enrollment_list.html', {
-        'enrollments': enrollments,
-        'status': status,
-    })
+    return render(request, 'course/enrollment_list.html', {'enrollments': enrollments})
 
 
 @login_required
@@ -297,55 +202,19 @@ def enrollment_reject(request, pk):
     return redirect('enrollment-list')
 
 
-@login_required
-def enrollment_finish(request, pk):
-    if not is_admin(request.user):
-        raise Http404
-
-    enrollment = get_object_or_404(Enrollment, pk=pk, status='studying')
-    error = ''
-
-    if request.method == 'POST':
-        score = request.POST.get('final_score', '')
-
-        if not score.isdigit() or int(score) > 100:
-            error = 'Балл — число от 0 до 100'
-        else:
-            enrollment.final_score = int(score)
-            enrollment.finished_at = date.today()
-            enrollment.status = 'finished'
-            enrollment.save()
-            return redirect('enrollment-list')
-
-    return render(request, 'course/enrollment_finish.html', {
-        'enrollment': enrollment,
-        'error': error,
-    })
-
-
 def stats(request):
     courses_count = Course.objects.count()
     groups_count = StudyGroup.objects.count()
-    studying_count = Enrollment.objects.filter(status='studying').count()
-    finished_count = Enrollment.objects.filter(status='finished').count()
-
-    avg_final = Enrollment.objects.filter(status='finished').aggregate(avg=Avg('final_score'))['avg']
-
     pending_count = Enrollment.objects.filter(status='pending').count()
-    cancelled_count = Enrollment.objects.filter(status='cancelled').count()
-
+    studying_count = Enrollment.objects.filter(status='studying').count()
+    avg_price = Course.objects.aggregate(avg=Avg('price'))['avg']
     top_courses = Course.objects.annotate(total=Count('enrollments')).order_by('-total')[:5]
-
-    top_teachers = User.objects.filter(role='teacher').annotate(total=Count('teaching_groups')).order_by('-total')[:5]
 
     return render(request, 'course/stats.html', {
         'courses_count': courses_count,
         'groups_count': groups_count,
-        'studying_count': studying_count,
-        'finished_count': finished_count,
-        'avg_final': avg_final,
         'pending_count': pending_count,
-        'cancelled_count': cancelled_count,
+        'studying_count': studying_count,
+        'avg_price': avg_price,
         'top_courses': top_courses,
-        'top_teachers': top_teachers,
     })

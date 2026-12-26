@@ -9,3 +9,4 @@ urlpatterns = [
     path('', include('courses.urls')),
     path('', include('study.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+

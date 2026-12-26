@@ -165,21 +165,6 @@ def submit(request, pk):
 
 
 @login_required
-def check_list(request):
-    if is_admin(request.user):
-        submissions = Submission.objects.filter(status='sent')
-    elif request.user.role == 'teacher':
-        submissions = Submission.objects.filter(
-            status='sent', assignment__lesson__group__teacher=request.user
-        )
-    else:
-        raise Http404
-
-    submissions = submissions.select_related('student', 'assignment').order_by('created_at')
-    return render(request, 'study/check_list.html', {'submissions': submissions})
-
-
-@login_required
 def grade(request, pk):
     submission = get_object_or_404(Submission, pk=pk, status='sent')
     assignment = submission.assignment

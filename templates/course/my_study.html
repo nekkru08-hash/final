@@ -1,38 +1,14 @@
 {% extends 'base.html' %}
 {% block content %}
   <h1>Моя учёба</h1>
-
-  <h2>Мои курсы</h2>
   {% for e in enrollments %}
     <div>
       <h3>{{ e.course.title }}</h3>
       <p>Статус: {{ e.get_status_display }}</p>
       <p>Группа: {{ e.group.name|default:"ещё не назначена" }}</p>
       <p>Оплачено: {{ e.paid_total }} из {{ e.course.full_price }} · Долг: {{ e.debt }}</p>
-      {% if e.status == 'finished' %}
-        <p>Итоговый балл: {{ e.final_score }} · Завершил: {{ e.finished_at }}</p>
-      {% endif %}
-      {% if e.status == 'pending' %}
-        <form method="post" action="{% url 'enrollment-cancel' e.pk %}">
-          {% csrf_token %}
-          <button>Отменить заявку</button>
-        </form>
-      {% endif %}
     </div>
   {% empty %}
     <p>Вы ещё не записаны ни на один курс. <a href="{% url 'course-list' %}">Посмотреть курсы</a></p>
-  {% endfor %}
-
-  <h2>Мои работы</h2>
-  <p>Средний балл: {{ avg_score|floatformat:1|default:"—" }}</p>
-  {% for s in submissions %}
-    <p>
-      <a href="{% url 'assignment-detail' s.assignment.pk %}">{{ s.assignment.title }}</a>
-      · {{ s.get_status_display }}
-      {% if s.score is not None %}· {{ s.score }} из {{ s.assignment.max_score }}{% endif %}
-      {% if s.comment %}· «{{ s.comment }}»{% endif %}
-    </p>
-  {% empty %}
-    <p>Работ пока нет</p>
   {% endfor %}
 {% endblock %}

@@ -9,6 +9,5 @@ urlpatterns = [
     path('assignment-create/<int:pk>/', views.assignment_create, name='assignment-create'),
     path('assignment/<int:pk>/', views.assignment_detail, name='assignment-detail'),
     path('submit/<int:pk>/', views.submit, name='submit'),
-    path('check/', views.check_list, name='check-list'),
     path('grade/<int:pk>/', views.grade, name='grade'),
 ]

@@ -16,9 +16,6 @@
       {% if user.role == 'student' %}
         <a href="{% url 'my-study' %}">Моя учёба</a>
       {% endif %}
-      {% if user.role == 'teacher' or user.role == 'admin' or user.is_superuser %}
-        <a href="{% url 'check-list' %}">Проверить</a>
-      {% endif %}
       {% if user.role == 'admin' or user.is_superuser %}
         <a href="{% url 'enrollment-list' %}">Заявки</a>
       {% endif %}
