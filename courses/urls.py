@@ -11,4 +11,11 @@ urlpatterns = [
     path('course-open/<int:pk>/', views.course_open, name='course-open'),
     path('group-create/', views.group_create, name='group-create'),
     path('group-update/<int:pk>/', views.group_update, name='group-update'),
+    path('enroll/<int:pk>/', views.enroll, name='enroll'),
+    path('enrollment-cancel/<int:pk>/', views.enrollment_cancel, name='enrollment-cancel'),
+    path('my-study/', views.my_study, name='my-study'),
+    path('enrollments/', views.enrollment_list, name='enrollment-list'),
+    path('enrollment-approve/<int:pk>/', views.enrollment_approve, name='enrollment-approve'),
+    path('enrollment-reject/<int:pk>/', views.enrollment_reject, name='enrollment-reject'),
+    path('enrollment-finish/<int:pk>/', views.enrollment_finish, name='enrollment-finish'),
 ]

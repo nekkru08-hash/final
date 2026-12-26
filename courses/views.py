@@ -185,3 +185,139 @@ def group_update(request, pk):
         form = GroupForm(instance=group)
 
     return render(request, 'form.html', {'form': form, 'title': 'Изменить группу'})
+
+
+@login_required
+def enroll(request, pk):
+    course = get_object_or_404(Course, pk=pk)
+
+    if request.method != 'POST':
+        return redirect('course-detail', course.pk)
+
+    if request.user.role != 'student':
+        return redirect('course-detail', course.pk)
+
+    if not course.is_open:
+        return redirect('course-detail', course.pk)
+
+    already = Enrollment.objects.filter(
+        student=request.user, course=course, status__in=['pending', 'studying']
+    ).exists()
+    if already:
+        return redirect('course-detail', course.pk)
+
+    Enrollment.objects.create(student=request.user, course=course)
+    return redirect('my-study')
+
+
+@login_required
+def enrollment_cancel(request, pk):
+    enrollment = get_object_or_404(Enrollment, pk=pk, student=request.user, status='pending')
+
+    if request.method == 'POST':
+        enrollment.status = 'cancelled'
+        enrollment.save()
+
+    return redirect('my-study')
+
+
+@login_required
+def my_study(request):
+    enrollments = request.user.enrollments.select_related('course', 'group').order_by('-created_at')
+
+    submissions = request.user.submissions.select_related('assignment').order_by('-created_at')
+
+    avg_score = submissions.filter(status='accepted').aggregate(avg=Avg('score'))['avg']
+
+    return render(request, 'course/my_study.html', {
+        'enrollments': enrollments,
+        'submissions': submissions,
+        'avg_score': avg_score,
+    })
+
+
+@login_required
+def enrollment_list(request):
+    if not is_admin(request.user):
+        raise Http404
+
+    status = request.GET.get('status')
+
+    enrollments = Enrollment.objects.select_related('student', 'course', 'group').order_by('-created_at')
+
+    if status:
+        enrollments = enrollments.filter(status=status)
+
+    return render(request, 'course/enrollment_list.html', {
+        'enrollments': enrollments,
+        'status': status,
+    })
+
+
+@login_required
+def enrollment_approve(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+
+    enrollment = get_object_or_404(Enrollment, pk=pk, status='pending')
+
+    groups = enrollment.course.groups.all()
+    error = ''
+
+    if request.method == 'POST':
+        group_id = request.POST.get('group')
+        group = get_object_or_404(StudyGroup, pk=group_id, course=enrollment.course)
+
+        if group.places_left() <= 0:
+            error = 'В этой группе нет свободных мест'
+        else:
+            enrollment.group = group
+            enrollment.status = 'studying'
+            enrollment.save()
+            return redirect('enrollment-list')
+
+    return render(request, 'course/enrollment_approve.html', {
+        'enrollment': enrollment,
+        'groups': groups,
+        'error': error,
+    })
+
+
+@login_required
+def enrollment_reject(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+
+    enrollment = get_object_or_404(Enrollment, pk=pk, status__in=['pending', 'studying'])
+
+    if request.method == 'POST':
+        enrollment.status = 'cancelled'
+        enrollment.save()
+
+    return redirect('enrollment-list')
+
+
+@login_required
+def enrollment_finish(request, pk):
+    if not is_admin(request.user):
+        raise Http404
+
+    enrollment = get_object_or_404(Enrollment, pk=pk, status='studying')
+    error = ''
+
+    if request.method == 'POST':
+        score = request.POST.get('final_score', '')
+
+        if not score.isdigit() or int(score) > 100:
+            error = 'Балл — число от 0 до 100'
+        else:
+            enrollment.final_score = int(score)
+            enrollment.finished_at = date.today()
+            enrollment.status = 'finished'
+            enrollment.save()
+            return redirect('enrollment-list')
+
+    return render(request, 'course/enrollment_finish.html', {
+        'enrollment': enrollment,
+        'error': error,
+    })

@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h1>Заявки и записи</h1>
+
+  <p>
+    <a href="?status=pending">Заявки</a> ·
+    <a href="?status=studying">Учатся</a> ·
+    <a href="?status=finished">Завершили</a> ·
+    <a href="?status=cancelled">Отменены</a> ·
+    <a href="?status=">Все</a>
+  </p>
+
+  {% for e in enrollments %}
+    <p>
+      {{ e.student.username }} · {{ e.course.title }} · {{ e.get_status_display }}
+      {% if e.group %}· группа {{ e.group.name }}{% endif %}
+      · долг {{ e.debt }}
+
+      {% if e.status == 'pending' %}
+        <a href="{% url 'enrollment-approve' e.pk %}">Зачислить</a>
+      {% endif %}
+      {% if e.status == 'studying' %}
+        <a href="{% url 'enrollment-finish' e.pk %}">Завершить</a>
+      {% endif %}
+      {% if e.status == 'pending' or e.status == 'studying' %}
+        <form method="post" action="{% url 'enrollment-reject' e.pk %}" style="display:inline">
+          {% csrf_token %}
+          <button>{% if e.status == 'pending' %}Отклонить{% else %}Отчислить{% endif %}</button>
+        </form>
+      {% endif %}
+    </p>
+  {% empty %}
+    <p>Нет записей</p>
+  {% endfor %}
+{% endblock %}

@@ -8,6 +8,12 @@
   <p>{{ course.price }} сомони/мес · {{ course.months }} мес · всего {{ course.full_price }} сомони</p>
   <p>Просмотров: {{ course.views }}</p>
   <p>Выпускников: {{ graduates_count }} · Средний балл: {{ avg_score|floatformat:1|default:"—" }}</p>
+  {% if user.is_authenticated and user.role == 'student' and course.is_open %}
+    <form method="post" action="{% url 'enroll' course.pk %}">
+      {% csrf_token %}
+      <button>Записаться</button>
+    </form>
+  {% endif %}
 
   <h2>Программа</h2>
   <p>{{ course.program|linebreaksbr }}</p>
