@@ -1,23 +1,24 @@
 {% extends 'base.html' %}
 {% block content %}
+  {% if group.image %}<img class="course-image" src="{{ group.image.url }}" alt="">{% endif %}
   <h1>Группа {{ group.name }}</h1>
-  <p>{{ group.course.title }} · {{ group.teacher.username }} · {{ group.days }} {{ group.time }} · каб. {{ group.room }}</p>
+  <p class="muted">{{ group.course.title }} · {{ group.teacher.username }} · {{ group.days }} {{ group.time }} · каб. {{ group.room }}</p>
 
   {% if is_teacher %}
-    <p><a href="{% url 'lesson-create' group.pk %}">+ Занятие</a></p>
+    <p><a class="btn" href="{% url 'lesson-create' group.pk %}">+ Занятие</a></p>
   {% endif %}
 
   <h2>Занятия</h2>
   {% for lesson in lessons %}
-    <p><a href="{% url 'lesson-detail' lesson.pk %}">{{ lesson.date }} — {{ lesson.title }}</a></p>
+    <p class="row"><a class="card-link" href="{% url 'lesson-detail' lesson.pk %}">{{ lesson.date }} — {{ lesson.title }}</a></p>
   {% empty %}
-    <p>Занятий пока нет</p>
+    <p class="empty">Занятий пока нет</p>
   {% endfor %}
 
   <h2>Студенты ({{ students|length }} из {{ group.max_students }})</h2>
   {% for e in students %}
-    <p>{{ e.student.username }}</p>
+    <p class="row">{{ e.student.username }}</p>
   {% empty %}
-    <p>Студентов пока нет</p>
+    <p class="empty">Студентов пока нет</p>
   {% endfor %}
 {% endblock %}

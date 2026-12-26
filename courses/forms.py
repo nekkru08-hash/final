@@ -38,10 +38,11 @@ class CourseForm(forms.ModelForm):
 class GroupForm(forms.ModelForm):
     class Meta:
         model = StudyGroup
-        fields = ['course', 'name', 'teacher', 'days', 'time', 'room', 'start_date', 'end_date', 'max_students']
+        fields = ['course', 'name', 'image', 'teacher', 'days', 'time', 'room', 'start_date', 'end_date', 'max_students']
         labels = {
             'course': 'Курс',
             'name': 'Название группы',
+            'image': 'Картинка',
             'teacher': 'Преподаватель',
             'days': 'Дни',
             'time': 'Время (18:00)',

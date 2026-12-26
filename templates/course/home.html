@@ -1,20 +1,26 @@
 {% extends 'base.html' %}
 {% block content %}
-  <h1>AcademyOS — учебный центр</h1>
-  <form method="get" action="{% url 'course-list' %}">
-    <input name="q" placeholder="Найти курс">
-    <button>Найти</button>
+  <div class="hero">
+  <h1 class="hero-title">AcademyOS — учебный центр</h1>
+  <form class="hero-form" method="get" action="{% url 'course-list' %}">
+    <input class="input" name="q" placeholder="Найти курс">
+    <button class="btn btn-accent">Найти</button>
   </form>
+  </div>
 
   <h2>Новые курсы</h2>
+  <div class="grid">
   {% for course in new_courses %}
-    <p><a href="{% url 'course-detail' course.pk %}">{{ course.title }}</a> · {{ course.price }} сомони/мес · {{ course.months }} мес</p>
+    <p class="card">{% if course.image %}<img class="card-image" src="{{ course.image.url }}" alt="">{% endif %}<a class="card-link" href="{% url 'course-detail' course.pk %}">{{ course.title }}</a><br>{{ course.price }} сомони/мес · {{ course.months }} мес</p>
   {% empty %}
-    <p>Курсов пока нет</p>
+    <p class="empty">Курсов пока нет</p>
   {% endfor %}
+  </div>
 
   <h2>Популярные</h2>
+  <div class="grid">
   {% for course in popular_courses %}
-    <p><a href="{% url 'course-detail' course.pk %}">{{ course.title }}</a> · записей: {{ course.total }}</p>
+    <p class="card">{% if course.image %}<img class="card-image" src="{{ course.image.url }}" alt="">{% endif %}<a class="card-link" href="{% url 'course-detail' course.pk %}">{{ course.title }}</a><br>записей: {{ course.total }}</p>
   {% endfor %}
+  </div>
 {% endblock %}

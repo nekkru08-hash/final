@@ -24,6 +24,7 @@ class Course(models.Model):
 class StudyGroup(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='groups')
     name = models.CharField(max_length=30, unique=True)
+    image = models.ImageField(upload_to='groups/', blank=True)
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='teaching_groups', limit_choices_to={'role': 'teacher'})
     days = models.CharField(max_length=50)
     time = models.TimeField()

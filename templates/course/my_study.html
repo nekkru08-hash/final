@@ -1,14 +1,16 @@
 {% extends 'base.html' %}
 {% block content %}
   <h1>Моя учёба</h1>
+  <div class="grid">
   {% for e in enrollments %}
-    <div>
+    <div class="card">
       <h3>{{ e.course.title }}</h3>
-      <p>Статус: {{ e.get_status_display }}</p>
+      <p>Статус: <span class="badge badge-{{ e.status }}">{{ e.get_status_display }}</span></p>
       <p>Группа: {{ e.group.name|default:"ещё не назначена" }}</p>
       <p>Оплачено: {{ e.paid_total }} из {{ e.course.full_price }} · Долг: {{ e.debt }}</p>
     </div>
   {% empty %}
-    <p>Вы ещё не записаны ни на один курс. <a href="{% url 'course-list' %}">Посмотреть курсы</a></p>
+    <p class="empty">Вы ещё не записаны ни на один курс. <a href="{% url 'course-list' %}">Посмотреть курсы</a></p>
   {% endfor %}
+  </div>
 {% endblock %}

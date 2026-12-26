@@ -2,11 +2,11 @@
 {% block content %}
   <h1>Подтвердите почту</h1>
   <p>Мы отправили код на {{ person.email }}</p>
-  {% if error %}<p>{{ error }}</p>{% endif %}
-  <form method="post">
+  {% if error %}<p class="alert">{{ error }}</p>{% endif %}
+  <form class="form" method="post">
     {% csrf_token %}
-    <p>Код: <input name="code" maxlength="6" required></p>
-    <button>Подтвердить</button>
+    <p>Код: <input class="input" name="code" maxlength="6" required></p>
+    <button class="btn">Подтвердить</button>
   </form>
   <p><a href="{% url 'resend-code' person.pk %}">Отправить новый код</a></p>
 {% endblock %}

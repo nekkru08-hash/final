@@ -123,7 +123,7 @@ def group_create(request):
         raise Http404
 
     if request.method == 'POST':
-        form = GroupForm(request.POST)
+        form = GroupForm(request.POST, request.FILES)
         if form.is_valid():
             group = form.save()
             return redirect('course-detail', group.course.pk)

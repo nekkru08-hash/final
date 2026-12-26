@@ -2,35 +2,38 @@
 {% block content %}
   <h1>Все курсы</h1>
   {% if user.role == 'admin' or user.is_superuser %}
-    <p><a href="{% url 'course-create' %}">+ Добавить курс</a></p>
+    <p><a class="btn btn-accent" href="{% url 'course-create' %}">+ Добавить курс</a></p>
   {% endif %}
 
-  <form method="get">
-    <input name="q" value="{{ q }}" placeholder="Поиск по названию">
-    Цена от <input type="number" name="price_min" value="{{ price_min }}">
-    до <input type="number" name="price_max" value="{{ price_max }}">
-    Макс. месяцев <input type="number" name="max_months" value="{{ max_months }}">
+  <form class="filters" method="get">
+    <input class="input" name="q" value="{{ q }}" placeholder="Поиск по названию">
+    Цена от <input class="input input-number" type="number" name="price_min" value="{{ price_min }}">
+    до <input class="input input-number" type="number" name="price_max" value="{{ price_max }}">
+    Макс. месяцев <input class="input input-number" type="number" name="max_months" value="{{ max_months }}">
     <label><input type="checkbox" name="only_open" value="1" {% if only_open %}checked{% endif %}> Только открытые</label>
-    <select name="sort">
+    <select class="input" name="sort">
       <option value="new" {% if sort == 'new' %}selected{% endif %}>Новые</option>
       <option value="cheap" {% if sort == 'cheap' %}selected{% endif %}>Дешевле</option>
       <option value="expensive" {% if sort == 'expensive' %}selected{% endif %}>Дороже</option>
       <option value="popular" {% if sort == 'popular' %}selected{% endif %}>Популярные</option>
       <option value="views" {% if sort == 'views' %}selected{% endif %}>Просматриваемые</option>
     </select>
-    <button>Найти</button>
-    <a href="{% url 'course-list' %}">Сбросить</a>
+    <button class="btn">Найти</button>
+    <a class="btn btn-light" href="{% url 'course-list' %}">Сбросить</a>
   </form>
 
-  <p>Найдено: {{ stats.count }} · Цена от {{ stats.min_price|default:"—" }} до {{ stats.max_price|default:"—" }} · Средняя {{ stats.avg_price|floatformat:0|default:"—" }}</p>
+  <p class="muted">Найдено: {{ stats.count }} · Цена от {{ stats.min_price|default:"—" }} до {{ stats.max_price|default:"—" }} · Средняя {{ stats.avg_price|floatformat:0|default:"—" }}</p>
 
+  <div class="grid">
   {% for course in courses %}
-    <div>
-      <h3><a href="{% url 'course-detail' course.pk %}">{{ course.title }}</a></h3>
-      <p>{{ course.price }} сомони/мес · {{ course.months }} мес</p>
-      {% if not course.is_open %}<p>НАБОР ЗАКРЫТ</p>{% endif %}
+    <div class="card">
+      {% if course.image %}<img class="card-image" src="{{ course.image.url }}" alt="">{% endif %}
+      <h3><a class="card-link" href="{% url 'course-detail' course.pk %}">{{ course.title }}</a></h3>
+      <p class="price">{{ course.price }} сомони/мес · {{ course.months }} мес</p>
+      {% if not course.is_open %}<p class="badge badge-closed">НАБОР ЗАКРЫТ</p>{% endif %}
     </div>
   {% empty %}
-    <p>Ничего не найдено</p>
+    <p class="empty">Ничего не найдено</p>
   {% endfor %}
+  </div>
 {% endblock %}
